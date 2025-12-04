@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Quiz desde XLSX</title>
+<!-- Librería para leer XLSX en el navegador -->
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --bg:#071126;
+    --card:#0b1628;
+    --text:#e6eef8;
+    --accent:#0b3d91;
+    --success:#2aa05a;
+    --danger:#d14b4b;
+    --muted:#9fb2d6;
+    font-family:Arial, sans-serif;
+  }
+  body{background:var(--bg);color:var(--text);margin:0;padding:20px;}
+  .container{max-width:700px;margin:auto;background:var(--card);padding:20px;border-radius:10px;box-shadow:0 0 20px #000;}
+  h1{text-align:center;color:var(--text);} 
+  input[type=file]{margin:10px 0;} 
+  .question{margin:20px 0;font-size:1.2rem;} 
+  .opt{padding:12px;border:1px solid #444;margin:8px 0;border-radius:8px;cursor:pointer;} 
+  .opt:hover{background:#11223d;} 
+  .btn{background:var(--accent);color:white;padding:10px 15px;border:none;border-radius:8px;margin-top:10px;cursor:pointer;} 
+  .msg{margin-top:15px;padding:10px;border-radius:6px;} 
+  .success{background:rgba(42,160,90,0.2);} 
+  .error{background:rgba(209,75,75,0.2);} 
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Quiz desde XLSX</h1>
+
+  <p>Carga tu archivo XLSX con columnas: <b>Pregunta | A | B | C | D | Respuesta</b></p>
+  <input type="file" id="file" accept=".xlsx" />
+  <button class="btn" onclick="loadXLSX()">Cargar Preguntas</button>
+
+  <div id="quiz" style="display:none;">
+    <div id="progress"></div>
+    <div id="questionBox"></div>
+    <div id="options"></div>
+    <button class="btn" onclick="submitAnswer()">Enviar</button>
+    <div id="msg"></div>
+  </div>
+</div>
+
+<script>
+let questions = [];
+let index = 0;
+let selected = null;
+
+function loadXLSX(){
+  const file = document.getElementById('file').files[0];
+  if(!file){ alert("Selecciona un archivo XLSX"); return; }
+
+  const reader = new FileReader();
+  reader.onload = function(e){
+    const data = new Uint8Array(e.target.result);
+    const workbook = XLSX.read(data, {type:'array'});
+    const sheet = workbook.Sheets[workbook.SheetNames[0]];
+    const json = XLSX.utils.sheet_to_json(sheet);
+
+    questions = json.map(r => ({
+      pregunta: r.Pregunta,
+      A: r.A,
+      B: r.B,
+      C: r.C,
+      D: r.D,
+      respuesta: (r.Respuesta + '').trim().toUpperCase()
+    }));
+
+    if(questions.length === 0){ alert("No se encontraron preguntas."); return; }
+
+    index = 0;
+    document.getElementById('quiz').style.display = 'block';
+    showQuestion();
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function showQuestion(){
+  const q = questions[index];
+  document.getElementById('progress').innerHTML = `Pregunta ${index+1} de ${questions.length}`;
+  document.getElementById('questionBox').innerHTML = `<div class='question'>${q.pregunta}</div>`;
+
+  const opts = ['A','B','C','D'].map(l =>
+    `<div class='opt' onclick="selectOpt('${l}')">${l}) ${q[l]}</div>`
+  ).join('');
+
+  document.getElementById('options').innerHTML = opts;
+  document.getElementById('msg').innerHTML = '';
+  selected = null;
+}
+
+function selectOpt(l){ selected = l; }
+
+function submitAnswer(){
+  if(!selected){
+    showMsg('Selecciona una opción.', false);
+    return;
+  }
+
+  const correct = questions[index].respuesta;
+
+  if(selected === correct){
+    showMsg('¡Correcto!', true);
+    index++;
+    setTimeout(() => {
+      if(index < questions.length) showQuestion();
+      else finishQuiz();
+    }, 700);
+  } else {
+    showMsg('Incorrecto — vuelve a intentarlo.', false);
+  }
+}
+
+function showMsg(txt, ok){
+  document.getElementById('msg').innerHTML = `<div class='msg ${ok?'success':'error'}'>${txt}</div>`;
+}
+
+function finishQuiz(){
+  document.getElementById('questionBox').innerHTML = '<h3>¡Has completado el quiz!</h3>';
+  document.getElementById('options').innerHTML = '';
+  document.getElementById('progress').innerHTML = '';
+}
+</script>
+</body>
+</html>
